@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>รายการสินค้า</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      margin: 0;
+      padding: 16px;
+      background: #121417;
+      color: #e6edf3;
+    }
+    .wrap {
+      max-width: 900px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .page-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 4px 2px;
+    }
+    .page-header h1 {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 800;
+    }
+    .card {
+      background: #1c2128;
+      border: 1px solid #30363d;
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .card-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin: 0 0 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .grid-add {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr auto;
+      gap: 8px;
+    }
+    input, button {
+      border-radius: 8px;
+      font-size: 14px;
+      padding: 9px 11px;
+    }
+    input {
+      border: 1px solid #3b434d;
+      background: #0d1117;
+      color: #e6edf3;
+      width: 100%;
+    }
+    button {
+      cursor: pointer;
+      border: 1px solid #3b434d;
+      background: #262c36;
+      color: #e6edf3;
+      white-space: nowrap;
+    }
+    button:hover { background: #303742; }
+    button.primary {
+      background: #238636;
+      border-color: #2ea043;
+      color: #fff;
+      font-weight: 600;
+    }
+    button.danger {
+      background: #3d1d22;
+      border-color: #9e2a3b;
+      color: #ff9aa6;
+    }
+    .search-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    th, td {
+      padding: 9px 8px;
+      border-bottom: 1px solid #2d333b;
+      text-align: left;
+      vertical-align: middle;
+    }
+    th {
+      color: #8b949e;
+      font-size: 13px;
+      background: #161b22;
+    }
+    .num { text-align: right; white-space: nowrap; }
+    .center { text-align: center; }
+    .order-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: #8b949e;
+    }
+    .order-meta input {
+      width: auto;
+      padding: 5px 8px;
+    }
+    .summary-row td {
+      font-weight: 700;
+      background: #161b22;
+      border-top: 2px solid #444c56;
+      font-size: 15px;
+    }
+    .actions-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .status {
+      font-size: 12px;
+      color: #7ee787;
+    }
+    .empty {
+      text-align: center;
+      color: #8b949e;
+      padding: 18px 0;
+    }
+    @media (max-width: 680px) {
+      .grid-add { grid-template-columns: 1fr 1fr; }
+      .grid-add input:first-child { grid-column: 1 / -1; }
+      .grid-add button { grid-column: 1 / -1; }
+    }
+    @media print {
+      body { background: #fff; color: #000; padding: 0; }
+      .card { background: #fff; border: 1px solid #ccc; }
+      .no-print { display: none !important; }
+      input { border: none; background: transparent; color: #000; padding: 0; }
+      th { background: #f3f4f6; color: #000; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="page-header">
+      <h1>รายการสินค้า</h1>
+      <span class="status" id="auto-status">บันทึกอัตโนมัติแล้ว</span>
+    </div>
+
+    <!-- 1. เพิ่มรายการสินค้า -->
+    <section class="card no-print">
+      <div class="card-title">
+        <span>เพิ่มรายการสินค้า</span>
+      </div>
+      <form class="grid-add" id="add-form">
+        <input type="text" id="p-name" placeholder="ชื่อรายการสินค้า" required>
+        <input type="number" id="p-qty" placeholder="จำนวนเริ่มต้น" min="1" value="1" required>
+        <input type="number" id="p-price" placeholder="ราคา (₩)" min="0" step="1" required>
+        <button type="submit" class="primary">บันทึกสินค้า</button>
+      </form>
+    </section>
+
+    <!-- 2. รายการสินค้า (มีค้นหา + กำหนดจำนวนเอง + ปุ่ม +) -->
+    <section class="card no-print">
+      <div class="card-title">
+        <span>รายการสินค้า (หน่วย: วอน ₩)</span>
+      </div>
+      <div class="search-row">
+        <input type="search" id="search-input" placeholder="ค้นหาชื่อสินค้า...">
+        <button type="button" id="btn-clear-search">ล้าง</button>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>ชื่อรายการสินค้า</th>
+              <th class="center">จำนวนที่จะเอา</th>
+              <th class="num">ราคา (₩)</th>
+              <th class="center">สั่งซื้อ</th>
+              <th class="center">ลบ</th>
+            </tr>
+          </thead>
+          <tbody id="catalog-body"></tbody>
+        </table>
+        <div class="empty" id="catalog-empty" hidden>ไม่พบรายการสินค้า</div>
+      </div>
+    </section>
+
+    <!-- 3. ตารางรายการสั่งซื้อสินค้า -->
+    <section class="card">
+      <div class="card-title">
+        <span>ตารางรายการสั่งซื้อสินค้า</span>
+        <div class="order-meta">
+          <label for="order-date">วันที่สั่งซื้อ:</label>
+          <input type="date" id="order-date">
+        </div>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>ชื่อรายการสินค้า</th>
+              <th class="center">จำนวน</th>
+              <th class="num">ราคาต่อหน่วย (₩)</th>
+              <th class="num">รวม (₩)</th>
+              <th class="center no-print">ลด/ออก</th>
+            </tr>
+          </thead>
+          <tbody id="order-body"></tbody>
+          <tfoot>
+            <tr class="summary-row">
+              <td>สรุปทั้งหมด</td>
+              <td class="center" id="sum-qty">0</td>
+              <td class="num">-</td>
+              <td class="num" id="sum-price">₩0</td>
+              <td class="no-print"></td>
+            </tr>
+          </tfoot>
+        </table>
+        <div class="empty" id="order-empty" hidden>ยังไม่มีรายการในใบสั่งซื้อ กดปุ่ม + จากด้านบน</div>
+      </div>
+    </section>
+
+    <!-- 4. ปุ่มสั่งปริ้น + บันทึก/นำเข้าไฟล์สินค้า -->
+    <section class="card no-print">
+      <div class="actions-bar">
+        <button type="button" class="primary" id="btn-print">สั่งปริ้น</button>
+        <button type="button" id="btn-export">บันทึกไฟล์สินค้า (.json)</button>
+        <label style="cursor:pointer;border:1px solid #3b434d;background:#262c36;padding:9px 11px;border-radius:8px;font-size:14px;">
+          นำเข้าไฟล์สินค้า
+          <input type="file" id="input-import" accept="application/json" hidden>
+        </label>
+        <button type="button" class="danger" id="btn-clear-order">ล้างใบสั่งซื้อ</button>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'krw_order_app_v1';
+
+      let state = {
+        catalog: [],
+        order: [],
+        orderDate: new Date().toISOString().slice(0, 10)
+      };
+
+      const statusEl = document.getElementById('auto-status');
+      const searchEl = document.getElementById('search-input');
+      const dateEl = document.getElementById('order-date');
+
+      const won = (n) => '₩' + Math.round(Number(n) || 0).toLocaleString('ko-KR');
+
+      function saveState(msg = 'บันทึกอัตโนมัติแล้ว') {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        statusEl.textContent = msg + ' (' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ')';
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            state.catalog = Array.isArray(parsed.catalog) ? parsed.catalog : [];
+            state.order = Array.isArray(parsed.order) ? parsed.order : [];
+            state.orderDate = parsed.orderDate || new Date().toISOString().slice(0, 10);
+          }
+        } catch {}
+      }
+
+      function addToOrder(catalogItem) {
+        const qty = Math.max(1, Math.floor(Number(catalogItem.pickQty) || 1));
+        const existing = state.order.find(o => o.id === catalogItem.id);
+        if (existing) {
+          existing.qty += qty;
+          existing.price = catalogItem.price;
+        } else {
+          state.order.push({
+            id: catalogItem.id,
+            name: catalogItem.name,
+            price: catalogItem.price,
+            qty
+          });
+        }
+        renderOrder();
+        saveState('เพิ่มลงใบสั่งซื้อแล้ว');
+      }
+
+      function renderCatalog() {
+        const q = searchEl.value.trim().toLowerCase();
+        const list = state.catalog.filter(item => item.name.toLowerCase().includes(q));
+        const tbody = document.getElementById('catalog-body');
+        const empty = document.getElementById('catalog-empty');
+        tbody.innerHTML = '';
+
+        if (!list.length) {
+          empty.hidden = false;
+          return;
+        }
+        empty.hidden = true;
+
+        list.forEach(item => {
+          const tr = document.createElement('tr');
+
+          const tdName = document.createElement('td');
+          tdName.textContent = item.name;
+
+          const tdQty = document.createElement('td');
+          tdQty.className = 'center';
+          const qtyInput = document.createElement('input');
+          qtyInput.type = 'number';
+          qtyInput.min = '1';
+          qtyInput.value = item.pickQty || 1;
+          qtyInput.style.width = '78px';
+          qtyInput.style.textAlign = 'center';
+          qtyInput.addEventListener('change', () => {
+            item.pickQty = Math.max(1, Math.floor(Number(qtyInput.value) || 1));
+            qtyInput.value = item.pickQty;
+            saveState();
+          });
+          tdQty.appendChild(qtyInput);
+
+          const tdPrice = document.createElement('td');
+          tdPrice.className = 'num';
+          tdPrice.textContent = won(item.price);
+
+          const tdAdd = document.createElement('td');
+          tdAdd.className = 'center';
+          const btnAdd = document.createElement('button');
+          btnAdd.type = 'button';
+          btnAdd.className = 'primary';
+          btnAdd.textContent = '+';
+          btnAdd.title = 'เพิ่มเข้าตารางสั่งซื้อ';
+          btnAdd.addEventListener('click', () => addToOrder(item));
+          tdAdd.appendChild(btnAdd);
+
+          const tdDel = document.createElement('td');
+          tdDel.className = 'center';
+          const btnDel = document.createElement('button');
+          btnDel.type = 'button';
+          btnDel.className = 'danger';
+          btnDel.textContent = 'ลบ';
+          btnDel.addEventListener('click', () => {
+            state.catalog = state.catalog.filter(c => c.id !== item.id);
+            renderCatalog();
+            saveState('ลบสินค้าแล้ว');
+          });
+          tdDel.appendChild(btnDel);
+
+          tr.append(tdName, tdQty, tdPrice, tdAdd, tdDel);
+          tbody.appendChild(tr);
+        });
+      }
+
+      function renderOrder() {
+        const tbody = document.getElementById('order-body');
+        const empty = document.getElementById('order-empty');
+        tbody.innerHTML = '';
+
+        let totalQty = 0;
+        let totalPrice = 0;
+
+        if (!state.order.length) {
+          empty.hidden = false;
+        } else {
+          empty.hidden = true;
+          state.order.forEach((row, idx) => {
+            const sub = (Number(row.qty) || 0) * (Number(row.price) || 0);
+            totalQty += Number(row.qty) || 0;
+            totalPrice += sub;
+
+            const tr = document.createElement('tr');
+
+            const tdName = document.createElement('td');
+            tdName.textContent = row.name;
+
+            const tdQty = document.createElement('td');
+            tdQty.className = 'center';
+            const qtyInput = document.createElement('input');
+            qtyInput.type = 'number';
+            qtyInput.min = '1';
+            qtyInput.value = row.qty;
+            qtyInput.style.width = '72px';
+            qtyInput.style.textAlign = 'center';
+            qtyInput.addEventListener('change', () => {
+              const v = Math.floor(Number(qtyInput.value) || 0);
+              if (v <= 0) state.order.splice(idx, 1);
+              else row.qty = v;
+              renderOrder();
+              saveState();
+            });
+            tdQty.appendChild(qtyInput);
+
+            const tdPrice = document.createElement('td');
+            tdPrice.className = 'num';
+            tdPrice.textContent = won(row.price);
+
+            const tdSub = document.createElement('td');
+            tdSub.className = 'num';
+            tdSub.textContent = won(sub);
+
+            const tdMinus = document.createElement('td');
+            tdMinus.className = 'center no-print';
+            const btnMinus = document.createElement('button');
+            btnMinus.type = 'button';
+            btnMinus.className = 'danger';
+            btnMinus.textContent = '-';
+            btnMinus.title = 'ลดจำนวน 1 (ถ้าเหลือ 0 จะลบออก)';
+            btnMinus.addEventListener('click', () => {
+              row.qty -= 1;
+              if (row.qty <= 0) state.order.splice(idx, 1);
+              renderOrder();
+              saveState();
+            });
+            tdMinus.appendChild(btnMinus);
+
+            tr.append(tdName, tdQty, tdPrice, tdSub, tdMinus);
+            tbody.appendChild(tr);
+          });
+        }
+
+        document.getElementById('sum-qty').textContent = totalQty.toLocaleString('ko-KR');
+        document.getElementById('sum-price').textContent = won(totalPrice);
+      }
+
+      document.getElementById('add-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const nameEl = document.getElementById('p-name');
+        const qtyEl = document.getElementById('p-qty');
+        const priceEl = document.getElementById('p-price');
+
+        const name = nameEl.value.trim();
+        if (!name) return;
+
+        const pickQty = Math.max(1, Math.floor(Number(qtyEl.value) || 1));
+        const price = Math.max(0, Math.round(Number(priceEl.value) || 0));
+
+        state.catalog.unshift({
+          id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+          name,
+          price,
+          pickQty
+        });
+
+        nameEl.value = '';
+        qtyEl.value = '1';
+        priceEl.value = '';
+        nameEl.focus();
+
+        renderCatalog();
+        saveState('บันทึกสินค้าแล้ว');
+      });
+
+      searchEl.addEventListener('input', renderCatalog);
+      document.getElementById('btn-clear-search').addEventListener('click', () => {
+        searchEl.value = '';
+        renderCatalog();
+      });
+
+      dateEl.addEventListener('change', () => {
+        state.orderDate = dateEl.value;
+        saveState('อัปเดตวันที่แล้ว');
+      });
+
+      document.getElementById('btn-print').addEventListener('click', () => window.print());
+
+      document.getElementById('btn-export').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `products-order-${state.orderDate || 'backup'}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      document.getElementById('input-import').addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          const parsed = JSON.parse(await file.text());
+          if (!Array.isArray(parsed.catalog)) throw new Error('invalid');
+          state = {
+            catalog: parsed.catalog,
+            order: Array.isArray(parsed.order) ? parsed.order : [],
+            orderDate: parsed.orderDate || new Date().toISOString().slice(0, 10)
+          };
+          dateEl.value = state.orderDate;
+          renderCatalog();
+          renderOrder();
+          saveState('นำเข้าไฟล์สำเร็จ');
+        } catch {
+          alert('ไฟล์ไม่ถูกต้องครับ');
+        }
+        e.target.value = '';
+      });
+
+      document.getElementById('btn-clear-order').addEventListener('click', () => {
+        state.order = [];
+        renderOrder();
+        saveState('ล้างใบสั่งซื้อแล้ว');
+      });
+
+      loadState();
+      dateEl.value = state.orderDate;
+      renderCatalog();
+      renderOrder();
+    })();
+  </script>
+</body>
+</html>
